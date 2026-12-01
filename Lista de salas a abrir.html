@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lista de salas a abrir</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1d2330;--mut:#667085;--bd:#d9dde5;--ac:#1f4fa3;--acx:#fff;--hd:#eef2fa;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171d;--card:#1d222b;--tx:#e8ebf1;--mut:#9aa3b2;--bd:#323a47;--ac:#6b96e8;--acx:#10151f;--hd:#262d3a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171d;--card:#1d222b;--tx:#e8ebf1;--mut:#9aa3b2;--bd:#323a47;--ac:#6b96e8;--acx:#10151f;--hd:#262d3a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.35rem;margin:.2em 0}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:block;font-size:.8rem;color:var(--mut);margin-bottom:3px}
+input{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button{padding:9px 14px;border:1px solid var(--ac);background:var(--ac);color:var(--acx);border-radius:8px;font:inherit;cursor:pointer}
+button.sec{background:transparent;color:var(--ac)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:end}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+th{background:var(--hd);font-size:.8rem;text-transform:uppercase;letter-spacing:.03em}
+td.o{white-space:normal}
+.x{padding:3px 8px;font-size:.8rem}
+.empty{color:var(--mut);text-align:center;padding:20px}
+.pr{display:none}
+.meta{color:var(--mut);font-size:.85rem}
+@media print{
+ body{background:#fff;color:#000;font-size:12pt}
+ .wrap{max-width:none;padding:0}
+ .no-print,.x,th:last-child,td:last-child{display:none!important}
+ .pr{display:block}
+ .card{border:0;padding:0}
+ th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ th,td{border-bottom:1px solid #999;color:#000}
+ tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>Lista de salas a abrir</h1>
+ <div class="meta pr" id="prMeta"></div>
+
+ <div class="card no-print">
+  <div class="grid">
+   <div><label for="sala">Sala</label><input id="sala" placeholder="Ex.: 204 / Lab. 3"></div>
+   <div><label for="data">Data do agendamento</label><input id="data" type="date"></div>
+   <div><label for="ini">Início</label><input id="ini" type="time"></div>
+   <div><label for="fim">Término</label><input id="fim" type="time"></div>
+   <div><label for="obs">Observação (opcional)</label><input id="obs" placeholder="Evento / responsável"></div>
+  </div>
+  <div class="row">
+   <button id="add">Adicionar sala</button>
+   <span class="meta" id="msg"></span>
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="row no-print" style="margin:0 0 10px">
+   <div><label for="filtro">Filtrar por data</label><input id="filtro" type="date"></div>
+   <button class="sec" id="limpaFiltro">Ver todas</button>
+   <button id="print">Imprimir / salvar PDF</button>
+   <button class="sec" id="clear">Limpar lista</button>
+  </div>
+  <div class="scroll">
+   <table>
+    <thead><tr><th>Sala</th><th>Data</th><th>Início</th><th>Término</th><th>Observação</th><th></th></tr></thead>
+    <tbody id="tb"></tbody>
+   </table>
+  </div>
+  <p class="meta no-print">Para gerar PDF, clique em “Imprimir / salvar PDF” e escolha “Salvar como PDF” como destino.</p>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let items=[];
+try{items=JSON.parse(localStorage.getItem('salas_abrir')||'[]')}catch(e){items=[]}
+if(!Array.isArray(items))items=[];
+const save=()=>{try{localStorage.setItem('salas_abrir',JSON.stringify(items))}catch(e){}};
+const fmtD=d=>d?d.split('-').reverse().join('/'):'';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(){
+ const f=$('filtro').value;
+ const list=items.map((it,i)=>({...it,i})).filter(it=>!f||it.data===f)
+  .sort((a,b)=>(a.data+a.ini+a.sala).localeCompare(b.data+b.ini+b.sala,'pt-BR',{numeric:true}));
+ $('tb').innerHTML=list.length?list.map(it=>`<tr><td><strong>${esc(it.sala)}</strong></td><td>${fmtD(it.data)}</td><td>${it.ini}</td><td>${it.fim}</td><td class="o">${esc(it.obs||'')}</td><td><button class="sec x" data-i="${it.i}">Remover</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Nenhuma sala na lista.</td></tr>';
+ const now=new Date();
+ $('prMeta').textContent='Gerado em '+now.toLocaleDateString('pt-BR')+' às '+now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(f?' · Data: '+fmtD(f):'')+' · Total: '+list.length+' sala(s)';
+}
+$('add').onclick=()=>{
+ const sala=$('sala').value.trim(),data=$('data').value,ini=$('ini').value,fim=$('fim').value;
+ if(!sala||!data||!ini||!fim){$('msg').textContent='Preencha sala, data, início e término.';return}
+ if(fim<=ini){$('msg').textContent='O término deve ser depois do início.';return}
+ items.push({sala,data,ini,fim,obs:$('obs').value.trim()});
+ save();render();
+ $('sala').value='';$('obs').value='';$('msg').textContent='Sala adicionada.';$('sala').focus();
+};
+$('tb').onclick=e=>{const b=e.target.closest('[data-i]');if(b){items.splice(+b.dataset.i,1);save();render()}};
+$('filtro').onchange=render;
+$('limpaFiltro').onclick=()=>{$('filtro').value='';render()};
+$('clear').onclick=()=>{if(items.length&&confirm('Apagar todas as salas da lista?')){items=[];save();render()}};
+$('print').onclick=()=>{render();window.print()};
+window.onbeforeprint=render;
+render();
+</script>
+</body>
+</html>
